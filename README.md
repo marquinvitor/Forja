@@ -1,56 +1,53 @@
+<p align="center">
+  <img src="logo.jpeg" alt="Logo Forja" width="180" />
+</p>
+
 # Forja
 
-Gerador de questões de Programação Orientada a Objetos (POO) em Kotlin para o repositório arcade.
+Gerador e auditor automático de questões de Programação Orientada a Objetos (POO) em Kotlin para o repositório [arcade](https://github.com/qxcodepoo/arcade.git) do professor David Sena Oliveira.
 
-Você informa uma descrição em linguagem natural da questão desejada (contexto, classes, comportamentos e tópicos de POO) e define o nome da pasta de saída. O sistema analisa o pedido, busca padrões e exemplos em um repositório arcade de referência e gera a estrutura completa da questão: README.md (com enunciado, regras, diagrama Mermaid, guia de implementação e casos de teste embutidos), src/kt/main.kt (questão totalmente resolvida e validada pelo auditor), src/kt/shell.kt (esqueleto em Kotlin com TODOs para o estudante completar) e a pasta assets/ para a imagem de capa.
-
-Todas as atividades são geradas no formato padrão [TRAIN], seguindo rigorosamente as convenções do repositório arcade (https://github.com/qxcodepoo/arcade.git) do professor David Sena Oliveira.
+Você descreve em linguagem natural a questão desejada (contexto, classes, regras e tópicos de POO) pela **interface gráfica web** ou pela **CLI**. O sistema analisa o pedido, resolve pré-requisitos transitivos de POO, consulta padrões e exemplos do repositório `arcade` e gera a estrutura completa da questão: `README.md` (front matter, enunciado, regras, diagrama Mermaid, guia passo a passo e casos de teste `#TEST_CASE`), `src/kt/shell.kt` (esqueleto com `TODO(...)` para o estudante), `src/kt/main.kt` (solução completa compilada e validada pelo auditor), `metadata.json` (modelos, tokens, custos e resultado) e `assets/` para a capa.
 
 ---
 
 ## Como funciona
 
-O processo utiliza três agentes coordenados via CrewAI, com um ciclo integrado de auditoria técnica e autocorreção:
+O pipeline coordena três agentes via CrewAI + LiteLLM, integrado a validação estática, compilação real (`kotlinc`) e execução isolada (`java`):
 
-1. Designer Instrucional de TI: analisa a descrição do usuário e os tópicos de POO detectados, gerando um rascunho com a história, regras de negócio, comandos aceitos e casos de teste.
-2. Especialista em POO Kotlin: transforma o rascunho no README.md padronizado e cria o esqueleto do arquivo shell.kt, com classes estruturadas (métodos com TODO) e a função main completa para interpretação dos comandos via terminal.
-3. Auditor Técnico de Qualidade: implementa a solução funcional completa a partir do esqueleto e do enunciado. O sistema compila o código com kotlinc e executa a solução contra todos os casos de teste do README.md.
+1. **Designer Instrucional de TI**: analisa a descrição do professor e os tópicos de POO detectados, elaborando história, regras de negócio, comandos do shell e casos de teste.
+2. **Especialista em POO Kotlin**: gera o `README.md` padronizado e o esqueleto `shell.kt` (classes apenas com `TODO(...)` e função `main` completa).
+3. **Validação estática e compilação *fail-fast***: antes de acionar o auditor, o Forja verifica front matter, seções obrigatórias, diagrama Mermaid, quantidade mínima de testes, conformidade de `TODO(...)` no esqueleto, ausência de `print`/`println` no domínio e compila `shell.kt` com `kotlinc`.
+4. **Auditor Técnico de Qualidade**: implementa a solução de referência (`main.kt`) preservando exatamente a `main` do esqueleto. O sistema compila e executa todos os `#TEST_CASE` do `README.md`.
 
-Se a auditoria detectar divergências de saída, erros de compilação ou falhas de execução, um diagnóstico detalhado é gerado e repassado ao Especialista para correção do README e do esqueleto. Esse ciclo se repete por até 3 tentativas.
-
-Ao final:
-- Se aprovada: a questão é salva na pasta de saída contendo o README.md, src/kt/main.kt (solução completa resolvida), src/kt/shell.kt (esqueleto para o estudante) e assets/.
-- Se não for validada após o limite de tentativas: os arquivos são salvos acompanhados de um diagnostico_final.txt detalhando o problema para revisão manual.
-
-Os agentes utilizam modelos Gemini (gemini-3.5-flash-lite para rascunho e auditoria, e gemini-3.8-flash para geração e revisão) via LiteLLM.
+Se houver erro de compilação, violação estrutural ou divergência de saída, um diagnóstico detalhado (incluindo o código numerado) é gerado e enviado para correção até o limite configurável de tentativas. Caso uma questão atinja o limite sem aprovação total, você pode abrir a questão na **Biblioteca & Auditoria** (ou via `forja fix`) e rodar novamente o ciclo de auditoria para corrigi-la.
 
 ---
 
 ## Tópicos de POO suportados
 
-O módulo `src/topicos_poo.py` identifica automaticamente os tópicos necessários com base na sua descrição, ou permite configurá-los manualmente:
+O catálogo em [`data/topicos.json`](data/topicos.json) identifica automaticamente os tópicos necessários a partir da descrição (ou permite seleção manual) e resolve **pré-requisitos transitivos** automaticamente:
 
-- Classes e Objetos
-- Encapsulamento e Invariantes
-- Agregação e Delegação
-- Desafios de agregação e estados
-- Coleções lineares
-- Posições fixas e ausência
-- Exceções
-- Mapas
-- Índices e Redundância
-- Polimorfismo
+- `classes_objetos` — Classes e Objetos
+- `encapsulamento_invariantes` — Encapsulamento e Invariantes
+- `agregacao_delegacao` — Agregação e Delegação
+- `desafios_agregacao_estados` — Desafios de agregação e estados
+- `colecoes_lineares` — Coleções lineares
+- `posicoes_fixas_ausencia` — Posições fixas e ausência
+- `excecoes` — Exceções
+- `mapas` — Mapas
+- `indices_redundancia` — Índices e Redundância
+- `polimorfismo` — Polimorfismo
 
-O sistema consulta exemplos reais das questões presentes na pasta base do repositório arcade e utiliza os padrões catalogados em `data/padroes.json` para garantir conformidade técnica com o estilo do repositório (classes de domínio puras sem prints, mensagens em inglês na função main, comandos prefixados com cifrão nos testes, tipos explícitos).
+O sistema consulta exemplos reais na pasta `base` do repositório `arcade` e utiliza o cache de padrões em [`data/padroes.json`](data/padroes.json) para manter aderência às convenções do repositório (classes de domínio puras sem `println`, mensagens em inglês na `main`, comandos prefixados com `$` nos testes e tipagem explícita em Kotlin).
 
 ---
 
 ## Requisitos
 
-- Python 3.12+
-- Gerenciador de pacotes uv (recomendado) ou pip
-- Java JDK 17+ (comandos javac e java no PATH)
-- Compilador Kotlin CLI (comando kotlinc no PATH, necessário para a validação do auditor)
+- **Python 3.12+**
+- **uv** (recomendado) ou `pip`
+- **Java JDK 17+** (`javac` e `java` no `PATH`)
+- **Compilador Kotlin CLI** (`kotlinc` no `PATH`, necessário para compilação e auditoria)
 
 No Arch Linux:
 
@@ -65,7 +62,7 @@ sudo apt update
 sudo apt install default-jdk
 ```
 
-Para instalar o kotlinc via SDKMAN:
+Para instalar o `kotlinc` via SDKMAN:
 
 ```bash
 sdk install kotlin
@@ -75,97 +72,168 @@ sdk install kotlin
 
 ## Instalação
 
-Clone o repositório e acesse a pasta:
+Clone o repositório e instale as dependências:
 
 ```bash
 git clone https://github.com/marquinvitor/Forja.git
 cd Forja
-```
-
-### Opção 1: Usando uv (Recomendado)
-
-Se tiver o uv instalado, sincronize as dependências diretamente:
-
-```bash
 uv sync
 ```
 
-### Opção 2: Usando venv e pip
+> Alternativa com `venv` e `pip`:
+> ```bash
+> python3 -m venv .venv
+> source .venv/bin/activate
+> pip install -e .
+> ```
 
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-pip install crewai litellm python-dotenv
-```
+### Configuração inicial (`.env`)
 
-### Configuração de variáveis de ambiente
-
-Copie o arquivo de exemplo e crie o seu .env:
+Copie o arquivo de exemplo (ou configure as chaves diretamente pela interface gráfica na aba **Modelos & Chaves**):
 
 ```bash
 cp .env.example .env
 ```
 
-Edite o arquivo .env com suas configurações:
+Exemplo de `.env`:
 
 ```ini
+# Informe apenas as chaves dos provedores que pretende utilizar
 GEMINI_API_KEY=sua_chave_gemini_aqui
+# OPENAI_API_KEY=sua_chave_openai_aqui
+# ANTHROPIC_API_KEY=sua_chave_anthropic_aqui
+# GROQ_API_KEY=sua_chave_groq_aqui
+# OPENROUTER_API_KEY=sua_chave_openrouter_aqui
+# DEEPSEEK_API_KEY=sua_chave_deepseek_aqui
+
 CAMINHO_REPO=/home/seu-usuario/arcade/base
 OUTPUT_DIR=/home/seu-usuario/Forja/output
 ```
 
-A chave da API Gemini pode ser gerada gratuitamente no Google AI Studio (https://aistudio.google.com).
-O CAMINHO_REPO deve apontar para o diretório base do repositório arcade clonado localmente.
-O OUTPUT_DIR é a pasta onde as novas questões serão criadas.
+---
+
+## Uso pela Interface Gráfica (Recomendado)
+
+O Forja possui uma interface gráfica web local pensada para o fluxo de trabalho de professores. Para iniciá-la:
+
+```bash
+uv run forja gui
+```
+
+Ou diretamente pelo ambiente virtual:
+
+```bash
+.venv/bin/forja gui
+```
+
+A aplicação abrirá automaticamente em **`http://127.0.0.1:8000`**.
+
+Opções de inicialização:
+- Definir outra porta: `uv run forja gui --port 8080`
+- Subir sem abrir o navegador automaticamente: `uv run forja gui --no-browser`
+- Encerrar o servidor: `Ctrl+C` no terminal
+
+### Guia das abas da interface
+
+#### 1. Nova questão
+- Escreva a descrição em linguagem natural da atividade, escolha o nome da pasta de saída e o tipo (`[TRAIN]`, `[INFO]` ou `[CHALLENGE]`).
+- Os **tópicos de POO** são detectados automaticamente conforme você digita (com indicação dos pré-requisitos transitivos), e podem ser ajustados clicando nos chips.
+- Defina o **Máx. tentativas de auditoria** desejado para aquela geração.
+- Clique em **Gerar questão** e acompanhe no **Diário da execução** cada etapa ao vivo (preparação, geração, compilação de `shell.kt`, auditoria, testes e eventuais correções), além do resumo final de tempo, tokens e custo estimado em USD.
+
+#### 2. Biblioteca & Auditoria
+- Lista todas as questões presentes na pasta de saída (`output/`), com filtros por **Todas**, **Com erro** e **Aprovadas** e busca por nome/tema.
+- Ao abrir uma questão, você tem 5 abas de inspeção:
+  - **Diagnóstico**: exibe o `diagnostico_final.txt` em caso de falha, checagens estruturais rápidas (README, esqueleto e ausência de `println` no domínio) e o resultado individual de cada `#TEST_CASE`.
+  - **README.md** e **shell.kt**: editáveis diretamente na interface — você pode ajustar manualmente o enunciado, os testes ou o esqueleto e clicar em **Salvar edições**.
+  - **main.kt**: visualização da solução de referência gerada pelo auditor.
+  - **Metadados**: aprovação, `Pass@1`, tentativas usadas, tempo total, tokens de entrada/saída, custo estimado total e consumo detalhado por modelo.
+- **Validar offline**: recompila `shell.kt` e `main.kt` e executa todos os casos de teste localmente, sem gastar tokens de API.
+- **Reexecutar auditoria**: permite escolher um novo número de **Tentativas** e rodar novamente o ciclo de auditoria e autocorreção em qualquer questão já existente (ideal para consertar questões que atingiram o limite de tentativas na geração inicial).
+
+#### 3. Modelos & Chaves
+- **Chaves de API dos provedores**: cadastre, atualize ou remova chaves para **Google Gemini**, **OpenAI**, **Anthropic Claude**, **Groq**, **OpenRouter** e **DeepSeek** (salvas localmente no `.env`, exibidas sempre mascaradas e ignoradas pelo Git). Modelos locais via **Ollama** (`ollama/...`) não exigem chave.
+- **Modelos por agente**: escolha independentemente o provedor, o modelo (por preset ou identificador LiteLLM customizado), a temperatura e o limite de tokens para cada um dos 3 agentes (**Designer**, **Especialista** e **Auditor**). Você pode combinar provedores diferentes na mesma execução.
+- **Padrões da oficina**: configure tentativas padrão, mínimo de casos de teste, tipo de atividade padrão, caminho do repositório `arcade` e pasta de saída — tudo salvo em `forja.toml`.
 
 ---
 
-## Uso
+## Uso pela Linha de Comando (CLI)
 
-Execute o script principal:
-
-Com uv:
+Todos os recursos também estão disponíveis via terminal:
 
 ```bash
-uv run src/forja.py
+# Modo interativo guiado
+uv run forja
+
+# Geração não-interativa
+uv run forja generate \
+  --prompt "3 classes, com encapsulamento, mapas e exceções, no contexto de biblioteca" \
+  --name biblioteca_bairro \
+  --topics encapsulamento_invariantes mapas excecoes \
+  --type TRAIN
+
+# Validação offline de uma questão existente (sem chamar LLM)
+uv run forja validate output/Questão-01
+
+# Reexecutar ciclo de auditoria e autocorreção em uma questão existente
+uv run forja fix output/minha_questao
+
+# Listar tópicos e testar detecção com pré-requisitos transitivos
+uv run forja topics
+uv run forja topics --detect "sistema com indice secundario e excecoes"
+
+# Abrir a interface gráfica web
+uv run forja gui
 ```
-
-Com venv ativo:
-
-```bash
-python src/forja.py
-```
-
-O terminal solicitará:
-
-1. Descrição da questão: texto livre descrevendo tema, regras e classes desejadas.
-   Exemplo: 3 classes, com encapsulamento, mapas e exceções, no contexto de biblioteca
-2. Nome da pasta de saída: nome da pasta que será criada dentro de OUTPUT_DIR (exemplo: biblioteca_magica).
-
-Todas as atividades são geradas automaticamente como [TRAIN]. O sistema identificará os tópicos de POO correspondentes e solicitará confirmação antes de disparar os agentes.
 
 ---
 
 ## Estrutura dos arquivos gerados
 
-Cada questão gerada é salva em uma pasta própria dentro de output/ com a seguinte organização:
+Cada questão salva em `output/` segue o padrão do repositório `arcade`:
 
-```
+```text
 output/nome_da_questao/
-├── README.md              # Enunciado, regras, diagrama Mermaid, guide e testes no formato #TEST_CASE
+├── README.md              # Enunciado, regras, diagrama Mermaid, guide e testes (#TEST_CASE)
 ├── src/
 │   └── kt/
-│       ├── main.kt        # Questão totalmente resolvida (solução validada pelo auditor)
-│       └── shell.kt       # Esqueleto para o estudante completar (classes com TODO e main implementada)
+│       ├── main.kt        # Solução completa validada pelo auditor
+│       └── shell.kt       # Esqueleto com TODO(...) para o estudante e main implementada
 ├── assets/                # Diretório reservado para a imagem de capa (cover.webp)
-└── diagnostico_final.txt  # Gerado apenas se a questão não passar em todas as validações
+├── prompt.txt             # Descrição original utilizada na geração
+├── metadata.json          # Modelos, tokens, custos (USD), tentativas e validações
+└── diagnostico_final.txt  # Presente apenas quando a questão não passa em todas as validações
 ```
 
 ---
 
 ## Estrutura do projeto
 
-- `src/forja.py`: ponto de entrada da aplicação, orquestração dos agentes CrewAI, tarefas, integração com LiteLLM, salvamento do esqueleto (shell.kt) e da solução (main.kt), e ciclo de auditoria com compilação kotlinc e execução java.
-- `src/topicos_poo.py`: regras de detecção de tópicos de POO, extração de código e leitura de padrões do repositório arcade local.
-- `data/padroes.json`: catálogo de boas práticas e convenções observadas em cada tópico de POO.
-- `pyproject.toml` e `uv.lock`: definição e travamento determinístico de dependências do projeto.
+```text
+src/forja/
+├── __init__.py
+├── config.py             # Settings (.env / forja.toml), provedores, modelos, custos e caminhos
+├── cli.py                # CLI (interativa, generate, validate, fix, topics e gui)
+├── models.py             # Modelos Pydantic (TestCase, ValidationResult, RunReport, CostSummary)
+├── topics.py             # Catálogo carregado de data/topicos.json e pré-requisitos transitivos
+├── repository.py         # Leitura do repo arcade e cache em data/padroes.json
+├── llm/
+│   ├── factory.py        # Criação sob demanda de LLMs multiproviders e Agentes CrewAI
+│   ├── cost_tracker.py   # Callback LiteLLM por execução (sem estado global) + fallback CrewAI
+│   └── prompts/          # Templates de prompts separados fora do código Python
+├── validation/
+│   ├── parser.py         # Extração de blocos, #TEST_CASE e normalização de saída
+│   ├── skeleton.py       # Checagem estática de TODOs, ausência de println no domínio e main
+│   ├── readme_lint.py    # Validação de front matter, seções, Mermaid e quantidade de testes
+│   └── kotlin_runner.py  # Compilação (shell.kt e main.kt) e execução isolada com kotlinc/java
+├── web/
+│   ├── app.py            # Aplicação Starlette e launcher Uvicorn
+│   ├── jobs.py           # Execução em background com streaming SSE
+│   ├── routes_config.py  # API de chaves multiproviders e modelos por agente
+│   ├── routes_topics.py  # API de tópicos e detecção em tempo real
+│   ├── routes_questions.py # API da biblioteca, validação offline, geração e reauditoria
+│   └── static/           # Interface web modular (HTML, CSS editorial e ES modules JS)
+├── pipeline.py           # Orquestração geração -> validação -> auditoria -> autocorreção
+└── storage.py            # Salvamento de artefatos, diagnósticos e metadados
+```
