@@ -57,7 +57,6 @@ def _serialize_config() -> dict[str, Any]:
         "providers": providers,
         "models": models_payload,
         "defaults": {
-            "activity_type": settings.activity_type,
             "max_attempts": settings.max_attempts,
             "min_test_cases": settings.min_test_cases,
             "repo_path": str(settings.repo_path),
@@ -140,10 +139,6 @@ async def update_models(request: Request) -> JSONResponse:
             settings.max_attempts = max(1, min(10, int(defaults_in["max_attempts"])))
         if "min_test_cases" in defaults_in:
             settings.min_test_cases = max(1, min(20, int(defaults_in["min_test_cases"])))
-        if "activity_type" in defaults_in:
-            act = str(defaults_in["activity_type"]).strip().upper()
-            if act in {"TRAIN", "INFO", "CHALLENGE"}:
-                settings.activity_type = act
         if "repo_path" in defaults_in and str(defaults_in["repo_path"]).strip():
             settings.repo_path = Path(str(defaults_in["repo_path"]).strip()).expanduser()
         if "output_dir" in defaults_in and str(defaults_in["output_dir"]).strip():

@@ -223,7 +223,6 @@ class ForjaSettings(BaseModel):
     output_dir: Path = Field(default_factory=lambda: find_project_root() / "output")
     data_dir: Path = Field(default_factory=lambda: find_project_root() / "data")
 
-    activity_type: str = "TRAIN"
     max_attempts: int = 3
     max_initial_retries: int = 2
     min_test_cases: int = 5
@@ -429,7 +428,6 @@ def load_settings(
         repo_path=Path(repo_raw).expanduser(),
         output_dir=Path(output_raw).expanduser(),
         data_dir=Path(data_raw).expanduser(),
-        activity_type=os.getenv("FORJA_ACTIVITY_TYPE", toml_data.get("activity_type", "TRAIN")),
         max_attempts=_env_int("FORJA_MAX_ATTEMPTS", int(toml_data.get("max_attempts", 3))),
         max_initial_retries=_env_int(
             "FORJA_MAX_INITIAL_RETRIES", int(toml_data.get("max_initial_retries", 2))
@@ -508,7 +506,6 @@ def save_toml_settings(toml_path: Path, settings: ForjaSettings) -> None:
         "# Configurações do Forja (gerado pela interface ou editado manualmente)",
         f"repo_path = {_toml_str(str(settings.repo_path))}",
         f"output_dir = {_toml_str(str(settings.output_dir))}",
-        f"activity_type = {_toml_str(settings.activity_type)}",
         f"max_attempts = {int(settings.max_attempts)}",
         f"min_test_cases = {int(settings.min_test_cases)}",
         "",

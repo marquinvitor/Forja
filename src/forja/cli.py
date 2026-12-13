@@ -95,7 +95,6 @@ def _cmd_generate(args: argparse.Namespace, settings: ForjaSettings) -> int:
         question_name=safe_name,
         topics=args.topics or None,
         output_dir=Path(args.output) if args.output else settings.output_dir,
-        activity_type=args.activity_type,
         hybrid_detection=args.hybrid,
     )
     _print_report_summary(report)
@@ -194,7 +193,6 @@ def build_parser() -> argparse.ArgumentParser:
     gen.add_argument("--prompt", required=True, help="Descrição em linguagem natural da questão.")
     gen.add_argument("--name", required=True, help="Nome da pasta de saída da questão.")
     gen.add_argument("--topics", nargs="*", default=None, help="IDs de tópicos fixados manualmente.")
-    gen.add_argument("--type", dest="activity_type", default=None, help="Tipo da atividade (TRAIN, INFO, CHALLENGE).")
     gen.add_argument("--output", default=None, help="Diretório base de saída.")
     gen.add_argument("--hybrid", action="store_true", help="Ativa detecção híbrida (palavras-chave + LLM).")
 

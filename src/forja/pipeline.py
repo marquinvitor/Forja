@@ -329,7 +329,6 @@ class ForjaPipeline:
         topics: list[str] | None = None,
         examples: str | None = None,
         output_dir: str | Path | None = None,
-        activity_type: str | None = None,
         hybrid_detection: bool = False,
     ) -> RunReport:
         """Executa o fluxo completo: preparação de contexto -> geração inicial -> auditoria -> salvamento."""
@@ -378,7 +377,6 @@ class ForjaPipeline:
                     agent=agents.specialist,
                     description=description,
                     topics_text=topics_text,
-                    activity_type=activity_type,
                 )
                 shell_task = self.factory.create_shell_task(
                     agent=agents.specialist,

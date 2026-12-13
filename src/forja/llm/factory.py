@@ -140,13 +140,12 @@ class LLMFactory:
         agent: Any,
         description: str,
         topics_text: str,
-        activity_type: str | None = None,
     ) -> Any:
         from crewai import Task
 
         prompt = render_prompt(
             "readme_task.txt",
-            TIPO=activity_type or self.settings.activity_type,
+            TIPO="TRAIN",
             CONTEXTO_USUARIO=description,
             TOPICOS_TXT=topics_text,
             FORMATO_README=load_prompt("rules_readme_format.md"),

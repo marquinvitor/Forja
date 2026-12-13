@@ -237,15 +237,12 @@ async def generate_question_endpoint(request: Request) -> JSONResponse:
     else:
         topics = None
 
-    activity_type = str(payload.get("activity_type") or "").strip().upper() or None
     max_attempts_raw = payload.get("max_attempts")
     hybrid = bool(payload.get("hybrid", False))
 
     settings = load_settings()
     if max_attempts_raw is not None:
         settings.max_attempts = max(1, min(10, int(max_attempts_raw)))
-    if activity_type in {"TRAIN", "INFO", "CHALLENGE"}:
-        settings.activity_type = activity_type
 
     # Validação antecipada das chaves configuradas para os 3 modelos
     try:
@@ -261,7 +258,6 @@ async def generate_question_endpoint(request: Request) -> JSONResponse:
             question_name=question_name,
             topics=topics,
             output_dir=settings.output_dir,
-            activity_type=settings.activity_type,
             hybrid_detection=hybrid,
         )
         return report.model_dump(mode="json")

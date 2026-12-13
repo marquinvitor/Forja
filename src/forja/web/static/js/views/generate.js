@@ -6,7 +6,6 @@ import { escapeHtml, formatShortModel, showToast, state } from "../state.js";
 const local = {
   prompt: "",
   name: "",
-  activityType: "TRAIN",
   maxAttempts: 3,
   selectedTopics: new Set(),
   prereqs: [],
@@ -37,7 +36,6 @@ function computePrereqsFromSelection() {
 
 export function initGenerateDefaults() {
   if (state.config?.defaults) {
-    local.activityType = state.config.defaults.activity_type || "TRAIN";
     local.maxAttempts = state.config.defaults.max_attempts || 3;
   }
 }
@@ -106,15 +104,6 @@ export function renderGenerateView(container, callbacks) {
                 placeholder="ex: biblioteca_bairro"
                 ${local.runningJobId ? "disabled" : ""}
               />
-            </div>
-
-            <div class="field">
-              <label for="gen-type">Tipo de atividade</label>
-              <select id="gen-type" ${local.runningJobId ? "disabled" : ""}>
-                <option value="TRAIN" ${local.activityType === "TRAIN" ? "selected" : ""}>[TRAIN] Treino guiado</option>
-                <option value="INFO" ${local.activityType === "INFO" ? "selected" : ""}>[INFO] Conceitual</option>
-                <option value="CHALLENGE" ${local.activityType === "CHALLENGE" ? "selected" : ""}>[CHALLENGE] Desafio</option>
-              </select>
             </div>
 
             <div class="field">
@@ -204,9 +193,6 @@ export function renderGenerateView(container, callbacks) {
   container.querySelector("#gen-name")?.addEventListener("input", (e) => {
     local.name = e.target.value;
   });
-  container.querySelector("#gen-type")?.addEventListener("change", (e) => {
-    local.activityType = e.target.value;
-  });
   container.querySelector("#gen-attempts")?.addEventListener("change", (e) => {
     local.maxAttempts = Math.max(1, Math.min(10, Number(e.target.value) || 3));
   });
@@ -260,7 +246,6 @@ export function renderGenerateView(container, callbacks) {
       const payload = {
         prompt: local.prompt.trim(),
         name: local.name.trim() || "questao",
-        activity_type: local.activityType,
         max_attempts: local.maxAttempts,
         topics: local.selectedTopics.size > 0 ? Array.from(local.selectedTopics) : null,
       };

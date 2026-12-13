@@ -136,7 +136,7 @@ Opções de inicialização:
 ### Guia das abas da interface
 
 #### 1. Nova questão
-- Escreva a descrição em linguagem natural da atividade, escolha o nome da pasta de saída e o tipo (`[TRAIN]`, `[INFO]` ou `[CHALLENGE]`).
+- Escreva a descrição em linguagem natural da atividade e escolha o nome da pasta de saída (todas as atividades são geradas no padrão `[TRAIN]`).
 - Os **tópicos de POO** são detectados automaticamente conforme você digita (com indicação dos pré-requisitos transitivos), e podem ser ajustados clicando nos chips.
 - Defina o **Máx. tentativas de auditoria** desejado para aquela geração.
 - Clique em **Gerar questão** e acompanhe no **Diário da execução** cada etapa ao vivo (preparação, geração, compilação de `shell.kt`, auditoria, testes e eventuais correções), além do resumo final de tempo, tokens e custo estimado em USD.
@@ -154,7 +154,7 @@ Opções de inicialização:
 #### 3. Modelos & Chaves
 - **Chaves de API dos provedores**: cadastre, atualize ou remova chaves para **Google Gemini**, **OpenAI**, **Anthropic Claude**, **Groq**, **OpenRouter** e **DeepSeek** (salvas localmente no `.env`, exibidas sempre mascaradas e ignoradas pelo Git). Modelos locais via **Ollama** (`ollama/...`) não exigem chave.
 - **Modelos por agente**: escolha independentemente o provedor, o modelo (por preset ou identificador LiteLLM customizado), a temperatura e o limite de tokens para cada um dos 3 agentes (**Designer**, **Especialista** e **Auditor**). Você pode combinar provedores diferentes na mesma execução.
-- **Padrões da oficina**: configure tentativas padrão, mínimo de casos de teste, tipo de atividade padrão, caminho do repositório `arcade` e pasta de saída — tudo salvo em `forja.toml`.
+- **Padrões da oficina**: configure tentativas padrão, mínimo de casos de teste, caminho do repositório `arcade` e pasta de saída — tudo salvo em `forja.toml`.
 
 ---
 
@@ -170,8 +170,7 @@ uv run forja
 uv run forja generate \
   --prompt "3 classes, com encapsulamento, mapas e exceções, no contexto de biblioteca" \
   --name biblioteca_bairro \
-  --topics encapsulamento_invariantes mapas excecoes \
-  --type TRAIN
+  --topics encapsulamento_invariantes mapas excecoes
 
 # Validação offline de uma questão existente (sem chamar LLM)
 uv run forja validate output/Questão-01

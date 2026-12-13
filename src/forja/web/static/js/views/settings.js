@@ -210,14 +210,6 @@ export function renderSettingsView(container, callbacks) {
               <label for="def-min-tests">Mínimo de casos de teste</label>
               <input type="number" id="def-min-tests" min="1" max="20" value="${escapeHtml(def.min_test_cases)}" />
             </div>
-            <div class="field">
-              <label for="def-activity-type">Tipo de atividade padrão</label>
-              <select id="def-activity-type">
-                <option value="TRAIN" ${def.activity_type === "TRAIN" ? "selected" : ""}>TRAIN</option>
-                <option value="INFO" ${def.activity_type === "INFO" ? "selected" : ""}>INFO</option>
-                <option value="CHALLENGE" ${def.activity_type === "CHALLENGE" ? "selected" : ""}>CHALLENGE</option>
-              </select>
-            </div>
           </div>
 
           <div class="field-row">
@@ -350,7 +342,6 @@ function bindSettingsEvents(container, callbacks) {
     const defaultsPayload = {
       max_attempts: Number(container.querySelector("#def-max-attempts")?.value) || 3,
       min_test_cases: Number(container.querySelector("#def-min-tests")?.value) || 5,
-      activity_type: container.querySelector("#def-activity-type")?.value || "TRAIN",
       repo_path: container.querySelector("#def-repo-path")?.value.trim(),
       output_dir: container.querySelector("#def-output-dir")?.value.trim(),
     };
