@@ -1,0 +1,7 @@
+REGRAS DOS CASOS DE TESTE (blocos ```bash dentro de "## Shell"):
+- Cada caso começa com "#TEST_CASE nome_curto" (sem espaços no nome) seguido de uma linha em branco.
+- TODA linha de comando começa com "$" (sem exceção) e usa só argumentos de UMA palavra, sem aspas.
+- As linhas sem "$" são o que o programa imprime como resultado do comando logo acima.
+- O programa repete cada comando com "$" na frente, então a saída esperada inclui as linhas "$comando".
+- Todo caso termina com "$end".
+- No mínimo 5 casos, incluindo falhas, valores de fronteira, estado preservado e uma sequência de operações.

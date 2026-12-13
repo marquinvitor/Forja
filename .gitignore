@@ -31,3 +31,6 @@ env/
 
 # Metadados do Windows / WSL
 *Zone.Identifier*
+
+# Documentos locais de planejamento
+MELHORIAS.md

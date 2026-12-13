@@ -1,0 +1,22 @@
+   - As mensagens do programa ficam em constantes no TOPO do arquivo, antes das classes, em inglês:
+       const val INVALID_COMMAND_MSG: String = "fail: invalid command"
+     (uma constante *_MSG para cada mensagem de falha ou aviso usada pela main).
+   - A main é a ÚLTIMA coisa do arquivo: 'fun main(): Unit'.
+   - O estado manipulado pelos comandos é declarado DENTRO da main, antes do loop, com valor neutro.
+     Exemplo: var currentAnimal: Animal = Animal("", "")   (coleções: val itens: MutableList<Item> = mutableListOf())
+   - Loop 'while (true)' com exatamente esta leitura:
+       val line: String = readLine() ?: break
+       println("$" + line)
+       val parts: List<String> = line.trim().split(Regex("\\s+"))
+   - 'when (parts[0])' com UM ramo por comando, em um destes formatos:
+       "end" -> break
+       "init" -> currentAnimal = Animal(parts[1], parts[2])                  (cria ou atribui)
+       "show" -> println(currentAnimal)                                       (mostra o objeto via toString)
+       "noise" -> println(currentAnimal.makeSound())                          (imprime o retorno do método)
+       "grow" -> if (!currentAnimal.grow(parts[1].toInt())) { println(DEAD_ANIMAL_MSG) }   (traduz Boolean/enum/null em mensagem)
+     Converta parâmetros direto em parts[i] com toInt()/toDouble().
+   - Ramo final: else -> println(INVALID_COMMAND_MSG)
+   - As classes NUNCA imprimem: só a main escreve na saída. Para exibir um objeto, a main faz println(obj)
+     e a classe implementa toString(); o formato do toString faz parte da saída esperada dos testes.
+   - Se houver exceções, a main usa try/catch por ramo e imprime a mensagem correspondente.
+   - O main DEVE tratar todos os comandos que os testes usam.

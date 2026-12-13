@@ -1,0 +1,23 @@
+Crie uma questão de programação em Kotlin para o seguinte pedido do professor:
+"{{ENTRADA_USUARIO}}"
+
+Tópicos que a questão DEVE aplicar: {{TOPICOS_TXT}}.
+{{ESCOPO}}
+
+{{EXEMPLOS}}
+
+Sua questão deve:
+- Aplicar cada tópico pedido do MESMO modo que nos exemplos acima (copie a forma de aplicar o conceito,
+  não o domínio dos exemplos);
+- Ter Título;
+- Ter Descrição, Domínio e Objetivos, uma frase cada (como no resumo do início dos exemplos);
+- Ter uma Intro com a história e a descrição das classes, atributos, construtor e métodos;
+- Ter uma lista de Regras;
+- Listar os COMANDOS do programa (nome, argumentos de uma palavra, e o que imprimem);
+- Ter pelo menos {{MIN_TESTES}} casos de teste (comandos e saída esperada).
+- Sugerir uma ordem de implementação em partes (o que fazer primeiro, depois e por último) e uma ou mais perguntas
+  de reflexão sobre decisões de design, que servirão de base para a seção Guide;
+
+{{REGRAS_MENSAGENS}}
+
+Não inclua gabarito. Apenas enunciado e testes.

@@ -1,0 +1,1 @@
+ESCOPO: implemente SOMENTE o que o pedido do professor e os tópicos pedem. Não invente recursos extras que não foram pedidos.

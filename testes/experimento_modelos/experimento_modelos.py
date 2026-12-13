@@ -8,36 +8,33 @@ de qualidade estrutural e conformidade técnica.
 """
 
 from __future__ import annotations
+
 import argparse
-import copy
 import datetime
 import json
-import os
 import sys
 import time
 from pathlib import Path
 
-# Garante que os módulos locais em 'src' sejam importáveis
-_ROOT_DIR = Path(__file__).resolve().parent.parent
+_ROOT_DIR = Path(__file__).resolve().parent.parent.parent
 _SRC_DIR = _ROOT_DIR / "src"
 if str(_SRC_DIR) not in sys.path:
     sys.path.insert(0, str(_SRC_DIR))
 
-import forja
 from forja import (
-    executar_geracao,
-    resetar_custos,
-    registro_custos,
-    PRECOS_FALLBACK_1M,
-    verificar_conformidade_esqueleto,
-    extrair_testes_readme,
-    chamar_llm,
-    CAMINHO_REPO,
-    OUTPUT_DIR,
-    GEMINI_API_KEY,
+    CostSummary,
+    ForjaPipeline,
+    ForjaSettings,
+    LLMFactory,
+    ModelConfig,
+    call_llm,
+    check_skeleton_compliance,
+    extract_readme_tests,
+    has_domain_println,
+    lint_readme,
+    load_settings,
+    prepare_context,
 )
-from topicos_poo import preparar, TOPICOS
-from crewai import LLM
 
 
 # ─── Cores para saída no terminal ──────────────────────────────────────────
@@ -154,44 +151,37 @@ def carregar_prompt(nivel_cfg: dict) -> str:
     return nivel_cfg["prompt_fallback"]
 
 
-def aplicar_configuracao_modelos(cfg: dict):
-    """Atualiza dinamicamente os LLMs dos agentes com temperature=1.0 conforme a configuração."""
-    forja.designer_criativo.llm = LLM(
+def criar_settings_configuracao(base_settings: ForjaSettings, cfg: dict) -> ForjaSettings:
+    """Cria uma instância isolada de ForjaSettings com temperature=1.0 e os modelos da configuração."""
+    settings = base_settings.model_copy(deep=True)
+    settings.models.designer = ModelConfig(
         model=cfg["designer"],
-        api_key=GEMINI_API_KEY,
         temperature=1.0,
         max_retries=3,
         timeout=600,
         max_tokens=8000,
     )
-    forja.especialista_poo.llm = LLM(
+    settings.models.specialist = ModelConfig(
         model=cfg["especialista"],
-        api_key=GEMINI_API_KEY,
         temperature=1.0,
         max_retries=3,
         timeout=600,
         max_tokens=16000,
     )
-    forja.auditor_tecnico.llm = LLM(
+    settings.models.auditor = ModelConfig(
         model=cfg["auditor"],
-        api_key=GEMINI_API_KEY,
         temperature=1.0,
         max_retries=3,
         timeout=600,
         max_tokens=16000,
     )
+    return settings
 
 
 # ─── Verificações de Qualidade Estrutural ────────────────────────────────────
 
 def avaliar_qualidade_estrutural(caminhos: dict) -> dict:
-    """
-    Executa verificações automáticas de qualidade estrutural nos artefatos gerados:
-    1. esqueleto_valido: conformidade de shell.kt com as regras de esqueleto (todos os métodos das classes com TODO)
-    2. sem_println_dominio: não há chamadas println( ou print( antes da fun main em main.kt e shell.kt
-    3. possui_mermaid: bloco ```mermaid no README.md
-    4. qtd_testes: quantidade de casos de teste extraídos do README.md
-    """
+    """Executa verificações automáticas de qualidade estrutural reutilizando `forja.validation`."""
     shell_file = Path(caminhos.get("shell_kt", ""))
     main_file = Path(caminhos.get("main_kt", ""))
     readme_file = Path(caminhos.get("readme", ""))
@@ -200,41 +190,22 @@ def avaliar_qualidade_estrutural(caminhos: dict) -> dict:
     main_kt = main_file.read_text(encoding="utf-8") if main_file.exists() else ""
     readme = readme_file.read_text(encoding="utf-8") if readme_file.exists() else ""
 
-    # 1. esqueleto_valido
     if shell_kt:
-        esq_ok, esq_msg = verificar_conformidade_esqueleto(shell_kt)
+        esq_res = check_skeleton_compliance(shell_kt)
+        esq_ok, esq_msg = esq_res.valid, esq_res.message
     else:
         esq_ok, esq_msg = False, "Arquivo shell.kt ausente"
 
-    # 2. sem_println_dominio
-    def tem_println_dominio(codigo: str) -> bool:
-        if not codigo:
-            return False
-        pos_main = codigo.find("fun main")
-        dominio = codigo[:pos_main] if pos_main != -1 else codigo
-        for linha in dominio.splitlines():
-            l = linha.strip()
-            if l.startswith("//") or l.startswith("/*") or l.startswith("*"):
-                continue
-            if "println(" in l or "print(" in l:
-                return True
-        return False
-
-    sem_print = True
-    violacoes_print = []
-    if shell_kt and tem_println_dominio(shell_kt):
-        sem_print = False
+    violacoes_print: list[str] = []
+    if shell_kt and has_domain_println(shell_kt):
         violacoes_print.append("shell.kt")
-    if main_kt and tem_println_dominio(main_kt):
-        sem_print = False
+    if main_kt and has_domain_println(main_kt):
         violacoes_print.append("main.kt")
+    sem_print = len(violacoes_print) == 0
 
-    # 3. possui_mermaid
-    possui_mermaid = "```mermaid" in readme
-
-    # 4. qtd_testes
-    testes = extrair_testes_readme(readme) if readme else []
-    qtd_testes = len(testes)
+    readme_lint = lint_readme(readme) if readme else None
+    possui_mermaid = bool(readme_lint.has_mermaid) if readme_lint else False
+    qtd_testes = len(extract_readme_tests(readme)) if readme else 0
 
     return {
         "esqueleto_valido": esq_ok,
@@ -251,52 +222,51 @@ def avaliar_qualidade_estrutural(caminhos: dict) -> dict:
 
 def calcular_metricas_configuracao(questoes: list[dict]) -> dict:
     """Calcula taxas de aprovação, pass@1, tempo, tokens, custos e qualidade estrutural."""
-    N = len(questoes)
-    if N == 0:
+    n = len(questoes)
+    if n == 0:
         return {}
 
     aprovadas = sum(1 for q in questoes if q["aprovado"])
     pass_at_1 = sum(1 for q in questoes if q["pass_at_1"])
 
-    taxa_pass_at_1_pct = round((pass_at_1 / N) * 100, 1)
-    taxa_aprovacao_final_pct = round((aprovadas / N) * 100, 1)
+    taxa_pass_at_1_pct = round((pass_at_1 / n) * 100, 1)
+    taxa_aprovacao_final_pct = round((aprovadas / n) * 100, 1)
 
-    media_tentativas = round(sum(q["tentativas_usadas"] for q in questoes) / N, 2)
+    media_tentativas = round(sum(q["tentativas_usadas"] for q in questoes) / n, 2)
     tempo_total_s = round(sum(q["tempo_segundos"] for q in questoes), 2)
-    tempo_medio_s = round(tempo_total_s / N, 2)
+    tempo_medio_s = round(tempo_total_s / n, 2)
 
     prompt_tokens_total = sum(q["custos"]["prompt_tokens"] for q in questoes)
-    prompt_tokens_medio = round(prompt_tokens_total / N, 1)
+    prompt_tokens_medio = round(prompt_tokens_total / n, 1)
 
     completion_tokens_total = sum(q["custos"]["completion_tokens"] for q in questoes)
-    completion_tokens_medio = round(completion_tokens_total / N, 1)
+    completion_tokens_medio = round(completion_tokens_total / n, 1)
 
     total_tokens = sum(q["custos"]["total_tokens"] for q in questoes)
-    tokens_medio = round(total_tokens / N, 1)
+    tokens_medio = round(total_tokens / n, 1)
 
     custo_total_usd = sum(q["custos"]["custo_usd"] for q in questoes)
-    custo_medio_usd = round(custo_total_usd / N, 6)
+    custo_medio_usd = round(custo_total_usd / n, 6)
     custo_efetivo_aprovada_usd = round(custo_total_usd / aprovadas, 6) if aprovadas > 0 else None
 
-    # Qualidade estrutural
     esq_val_count = sum(1 for q in questoes if q["qualidade_estrutural"]["esqueleto_valido"])
     sem_print_count = sum(1 for q in questoes if q["qualidade_estrutural"]["sem_println_dominio"])
     mermaid_count = sum(1 for q in questoes if q["qualidade_estrutural"]["possui_mermaid"])
     qtd_testes_lista = [q["qualidade_estrutural"]["qtd_testes"] for q in questoes]
-    media_qtd_testes = round(sum(qtd_testes_lista) / N, 1)
+    media_qtd_testes = round(sum(qtd_testes_lista) / n, 1)
     testes_suf_count = sum(1 for q in questoes if q["qualidade_estrutural"]["testes_suficientes"])
 
-    esq_val_pct = round((esq_val_count / N) * 100, 1)
-    sem_print_pct = round((sem_print_count / N) * 100, 1)
-    mermaid_pct = round((mermaid_count / N) * 100, 1)
-    testes_suficientes_pct = round((testes_suf_count / N) * 100, 1)
+    esq_val_pct = round((esq_val_count / n) * 100, 1)
+    sem_print_pct = round((sem_print_count / n) * 100, 1)
+    mermaid_pct = round((mermaid_count / n) * 100, 1)
+    testes_suficientes_pct = round((testes_suf_count / n) * 100, 1)
 
     taxa_geral_aderencia_pct = round(
         (esq_val_pct + sem_print_pct + mermaid_pct + testes_suficientes_pct) / 4.0, 1
     )
 
     return {
-        "total_questoes": N,
+        "total_questoes": n,
         "aprovadas": aprovadas,
         "pass_at_1_count": pass_at_1,
         "taxa_pass_at_1_pct": taxa_pass_at_1_pct,
@@ -328,68 +298,79 @@ def calcular_metricas_configuracao(questoes: list[dict]) -> dict:
 
 def gerar_relatorio_markdown(dados: dict, output_path: Path):
     """Gera relatório técnico formatado para inclusão no TCC."""
-    linhas = []
-    linhas.append("# Experimento Comparativo de Configurações de Modelos (Eixo B do TCC)")
-    linhas.append("")
-    linhas.append(f"**Data da Execução:** {dados['metadados']['data_execucao']}")
-    linhas.append(f"**Ambiente:** Python {sys.version.split()[0]} | LiteLLM + CrewAI")
-    linhas.append("")
-    linhas.append("Este relatório documenta a avaliação empírica do **Eixo B**, comparando três configurações arquiteturais de Modelos de Linguagem de Grande Porte (LLMs) em três níveis crescentes de complexidade estrutural de POO em Kotlin.")
-    linhas.append("")
-    linhas.append("---")
-    linhas.append("")
-    linhas.append("## 1. Configurações Avaliadas e Metodologia")
-    linhas.append("")
-    linhas.append("Para assegurar rigor metodológico e comparabilidade:")
-    linhas.append("- **Few-Shot Padronizado:** O procedimento `preparar(...)` foi executado uma única vez por prompt, fornecendo idênticos tópicos e exemplos de referência para todas as configurações.")
-    linhas.append("- **Temperatura:** Fixada em `1.0` em todos os agentes para manter paridade estocástica.")
-    linhas.append("- **Tarifas de Rastreamento:** Baseadas na tabela oficial do Google AI Studio com fallback automático.")
-    linhas.append("")
-    linhas.append("| Configuração | Designer Instrucional | Especialista POO Kotlin | Auditor Técnico QA | Perfil Arquitetural |")
-    linhas.append("| :--- | :--- | :--- | :--- | :--- |")
-    for cfg_id, cfg_info in dados["configuracoes"].items():
+    linhas = [
+        "# Experimento Comparativo de Configurações de Modelos (Eixo B do TCC)",
+        "",
+        f"**Data da Execução:** {dados['metadados']['data_execucao']}",
+        f"**Ambiente:** Python {sys.version.split()[0]} | LiteLLM + CrewAI",
+        "",
+        "Este relatório documenta a avaliação empírica do **Eixo B**, comparando três configurações arquiteturais de Modelos de Linguagem de Grande Porte (LLMs) em três níveis crescentes de complexidade estrutural de POO em Kotlin.",
+        "",
+        "---",
+        "",
+        "## 1. Configurações Avaliadas e Metodologia",
+        "",
+        "Para assegurar rigor metodológico e comparabilidade:",
+        "- **Few-Shot Padronizado:** O procedimento `prepare_context(...)` foi executado uma única vez por prompt, fornecendo idênticos tópicos e exemplos de referência para todas as configurações.",
+        "- **Temperatura:** Fixada em `1.0` em todos os agentes para manter paridade estocástica.",
+        "- **Tarifas de Rastreamento:** Baseadas na tabela oficial do Google AI Studio com fallback automático.",
+        "",
+        "| Configuração | Designer Instrucional | Especialista POO Kotlin | Auditor Técnico QA | Perfil Arquitetural |",
+        "| :--- | :--- | :--- | :--- | :--- |",
+    ]
+    for cfg_info in dados["configuracoes"].values():
         meta = cfg_info["metadados"]
         des = meta["designer"].replace("gemini/", "")
         esp = meta["especialista"].replace("gemini/", "")
         aud = meta["auditor"].replace("gemini/", "")
         linhas.append(f"| **{meta['nome']}** | `{des}` | `{esp}` | `{aud}` | {meta['descricao']} |")
-    linhas.append("")
-    linhas.append("---")
-    linhas.append("")
-    linhas.append("## 2. Tabela Comparativa Geral de Desempenho e Custos")
-    linhas.append("")
-    linhas.append("| Configuração | Pass@1 (%) | Aprovação Final (%) | Tentativas Médias | Tempo Médio (s) | Tokens Médios (In / Out) | Custo Total (US$) | Custo Médio / Q (US$) | Custo Efetivo / Q Aprovada (US$) |")
-    linhas.append("| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |")
 
-    for cfg_id, cfg_info in dados["configuracoes"].items():
+    linhas.extend(
+        [
+            "",
+            "---",
+            "",
+            "## 2. Tabela Comparativa Geral de Desempenho e Custos",
+            "",
+            "| Configuração | Pass@1 (%) | Aprovação Final (%) | Tentativas Médias | Tempo Médio (s) | Tokens Médios (In / Out) | Custo Total (US$) | Custo Médio / Q (US$) | Custo Efetivo / Q Aprovada (US$) |",
+            "| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
+        ]
+    )
+
+    for cfg_info in dados["configuracoes"].values():
         r = cfg_info["resumo"]
         nome = cfg_info["metadados"]["nome"]
         tokens_in_out = f"{int(r['prompt_tokens_medio'])} / {int(r['completion_tokens_medio'])}"
         custo_tot = f"${r['custo_total_usd']:.4f}"
         custo_med = f"${r['custo_medio_usd']:.4f}"
-        custo_efetivo = f"${r['custo_efetivo_aprovada_usd']:.4f}" if r["custo_efetivo_aprovada_usd"] else "N/A"
-
+        custo_efetivo = (
+            f"${r['custo_efetivo_aprovada_usd']:.4f}" if r["custo_efetivo_aprovada_usd"] else "N/A"
+        )
         linhas.append(
             f"| **{nome}** | **{r['taxa_pass_at_1_pct']}%** | **{r['taxa_aprovacao_final_pct']}%** | "
             f"{r['media_tentativas']} | {r['tempo_medio_s']}s | {tokens_in_out} | "
             f"{custo_tot} | {custo_med} | **{custo_efetivo}** |"
         )
 
-    linhas.append("")
-    linhas.append("---")
-    linhas.append("")
-    linhas.append("## 3. Qualidade Estrutural dos Artefatos Gerados")
-    linhas.append("")
-    linhas.append("Verificação dos 4 pilares de conformidade das questões:")
-    linhas.append("1. **Esqueleto Conforme:** Todas as classes contêm estritamente `TODO(...)` nos métodos.")
-    linhas.append("2. **Sem println no Domínio:** Classes não violam o encapsulamento imprimindo saídas diretamente.")
-    linhas.append("3. **Diagrama Mermaid:** Presença de diagrama de classes funcional em bloco ```` ```mermaid ````.")
-    linhas.append("4. **Casos de Teste Suficientes:** Cobertura de no mínimo 5 casos de teste estruturados no README.")
-    linhas.append("")
-    linhas.append("| Configuração | Esqueleto Conforme (%) | Sem println Domínio (%) | Diagrama Mermaid (%) | Média Casos de Teste | Aderência Estrutural (%) |")
-    linhas.append("| :--- | :---: | :---: | :---: | :---: | :---: |")
+    linhas.extend(
+        [
+            "",
+            "---",
+            "",
+            "## 3. Qualidade Estrutural dos Artefatos Gerados",
+            "",
+            "Verificação dos 4 pilares de conformidade das questões:",
+            "1. **Esqueleto Conforme:** Todas as classes contêm estritamente `TODO(...)` nos métodos.",
+            "2. **Sem println no Domínio:** Classes não violam o encapsulamento imprimindo saídas diretamente.",
+            "3. **Diagrama Mermaid:** Presença de diagrama de classes funcional em bloco ```` ```mermaid ````.",
+            "4. **Casos de Teste Suficientes:** Cobertura de no mínimo 5 casos de teste estruturados no README.",
+            "",
+            "| Configuração | Esqueleto Conforme (%) | Sem println Domínio (%) | Diagrama Mermaid (%) | Média Casos de Teste | Aderência Estrutural (%) |",
+            "| :--- | :---: | :---: | :---: | :---: | :---: |",
+        ]
+    )
 
-    for cfg_id, cfg_info in dados["configuracoes"].items():
+    for cfg_info in dados["configuracoes"].values():
         q = cfg_info["resumo"]["qualidade_estrutural"]
         nome = cfg_info["metadados"]["nome"]
         linhas.append(
@@ -397,16 +378,19 @@ def gerar_relatorio_markdown(dados: dict, output_path: Path):
             f"{q['possui_mermaid_pct']}% | {q['media_qtd_testes']} | **{q['taxa_geral_aderencia_pct']}%** |"
         )
 
-    linhas.append("")
-    linhas.append("---")
-    linhas.append("")
-    linhas.append("## 4. Detalhamento por Execução (Configuração x Nível)")
-    linhas.append("")
-    linhas.append("| Configuração | Nível | Aprovado | Pass@1 | Tentativas | Tempo (s) | Tokens (In / Out) | Custo (US$) | Esqueleto | Sem Print | Mermaid | Testes |")
-    linhas.append("| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |")
+    linhas.extend(
+        [
+            "",
+            "---",
+            "",
+            "## 4. Detalhamento por Execução (Configuração x Nível)",
+            "",
+            "| Configuração | Nível | Aprovado | Pass@1 | Tentativas | Tempo (s) | Tokens (In / Out) | Custo (US$) | Esqueleto | Sem Print | Mermaid | Testes |",
+            "| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
+        ]
+    )
 
     for cfg_id, cfg_info in dados["configuracoes"].items():
-        cfg_nome = cfg_id.replace("_", " ")
         for q in cfg_info["questoes"]:
             aprov_str = "✓ Sim" if q["aprovado"] else "✗ Não"
             p1_str = "✓ Sim" if q["pass_at_1"] else "✗ Não"
@@ -422,19 +406,23 @@ def gerar_relatorio_markdown(dados: dict, output_path: Path):
                 f"{q['tempo_segundos']}s | {tok_str} | {c_usd} | {eq_str} | {sp_str} | {mm_str} | {qtd_t} |"
             )
 
-    linhas.append("")
-    linhas.append("---")
-    linhas.append("")
-    linhas.append("## 5. Análise Crítica para a Discussão do TCC")
-    linhas.append("")
-    linhas.append("### 5.1. Trade-off Eficácia x Custo Financeiro")
-    linhas.append("- **Configuração Leve (`1_Leve_Homogenea`):** Apresenta o menor custo operacional absoluto, porém pode demonstrar sensibilidade em questões de complexidade alta (L3) devido à capacidade de raciocínio mais restrita do modelo compacto ao alinhar assinaturas de métodos e testes.")
-    linhas.append("- **Configuração Híbrida (`2_Hibrida_Proposta`):** Proposta central deste trabalho. Aloca o modelo de alta capacidade (`gemini-3.8-flash`) exclusivamente no **Especialista POO** (responsável pelo código Kotlin rigoroso e pelas correções), mantendo o modelo econômico (`gemini-3.5-flash-lite`) no Designer Instrucional e no Auditor Técnico. Essa divisão permite taxa de aprovação próxima ou idêntica à homogênea robusta com redução drástica no custo total.")
-    linhas.append("- **Configuração Robusta (`3_Robusta_Homogenea`):** Mantém consistência técnica elevada, mas opera com multiplicadores elevados de custo por token tanto na fase criativa quanto na auditoria, encarecendo desnecessariamente o pipeline.")
-    linhas.append("")
-    linhas.append("### 5.2. Custo Efetivo por Questão Aprovada")
-    linhas.append("A métrica de **Custo Efetivo por Questão Aprovada** (`Custo Total / Aprovadas`) é o critério decisório primário: ela penaliza configurações que parecem baratas em chamadas isoladas mas reprovam questões ou exigem o número máximo de tentativas de correção.")
-    linhas.append("")
+    linhas.extend(
+        [
+            "",
+            "---",
+            "",
+            "## 5. Análise Crítica para a Discussão do TCC",
+            "",
+            "### 5.1. Trade-off Eficácia x Custo Financeiro",
+            "- **Configuração Leve (`1_Leve_Homogenea`):** Apresenta o menor custo operacional absoluto, porém pode demonstrar sensibilidade em questões de complexidade alta (L3) devido à capacidade de raciocínio mais restrita do modelo compacto ao alinhar assinaturas de métodos e testes.",
+            "- **Configuração Híbrida (`2_Hibrida_Proposta`):** Proposta central deste trabalho. Aloca o modelo de alta capacidade (`gemini-3.8-flash`) exclusivamente no **Especialista POO** (responsável pelo código Kotlin rigoroso e pelas correções), mantendo o modelo econômico (`gemini-3.5-flash-lite`) no Designer Instrucional e no Auditor Técnico. Essa divisão permite taxa de aprovação próxima ou idêntica à homogênea robusta com redução drástica no custo total.",
+            "- **Configuração Robusta (`3_Robusta_Homogenea`):** Mantém consistência técnica elevada, mas opera com multiplicadores elevados de custo por token tanto na fase criativa quanto na auditoria, encarecendo desnecessariamente o pipeline.",
+            "",
+            "### 5.2. Custo Efetivo por Questão Aprovada",
+            "A métrica de **Custo Efetivo por Questão Aprovada** (`Custo Total / Aprovadas`) é o critério decisório primário: ela penaliza configurações que parecem baratas em chamadas isoladas mas reprovam questões ou exigem o número máximo de tentativas de correção.",
+            "",
+        ]
+    )
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
     output_path.write_text("\n".join(linhas), encoding="utf-8")
@@ -450,10 +438,10 @@ def executar_experimento(
 ) -> dict:
     log_titulo("EXPERIMENTO DE CONFIGURAÇÕES DE MODELOS — EIXO B (TCC)")
 
+    base_settings = load_settings()
     pasta_saida_base = _ROOT_DIR / "output" / "experimento_modelos"
     pasta_saida_base.mkdir(parents=True, exist_ok=True)
 
-    # Filtra configurações e níveis se solicitado
     cfgs_ativas = [
         c for c in CONFIGURACOES
         if configuracoes_filtro is None or c["id"] in configuracoes_filtro
@@ -467,14 +455,23 @@ def executar_experimento(
     log_info(f"Níveis selecionados: {len(niveis_ativos)} ({', '.join(n['id'] for n in niveis_ativos)})")
     log_info(f"Total de execuções planejadas: {len(cfgs_ativas) * len(niveis_ativos)}")
 
-    # 1. Carregamento e preparação dos prompts (preparar UMA ÚNICA VEZ por nível)
+    # 1. Preparação dos prompts (UMA ÚNICA VEZ por nível)
     log_subtitulo("Etapa 1: Preparação Padronizada dos Prompts (Few-Shot Compartilhado)")
+    prep_factory = LLMFactory(base_settings)
+    llm_prep = prep_factory.create_llm(base_settings.models.auditor)
     contextos_preparados = {}
+
     for nivel in niveis_ativos:
         prompt_txt = carregar_prompt(nivel)
         log_info(f"Preparando contexto para {nivel['id']} ({nivel['nome']})...")
-        print(f"  Prompt: \"{prompt_txt[:90]}...\"")
-        topicos, exemplos = preparar(prompt_txt, CAMINHO_REPO, chamar_llm)
+        print(f'  Prompt: "{prompt_txt[:90]}..."')
+        topicos, exemplos = prepare_context(
+            description=prompt_txt,
+            repo_path=base_settings.repo_path,
+            llm_caller=lambda prompt: call_llm(llm_prep, prompt),
+            max_chars=base_settings.max_context_chars,
+            patterns_file=base_settings.patterns_file,
+        )
         contextos_preparados[nivel["id"]] = {
             "prompt": prompt_txt,
             "topicos": topicos,
@@ -487,7 +484,7 @@ def executar_experimento(
     dados_experimento = {
         "metadados": {
             "data_execucao": datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-            "tarifas_fallback_1m": PRECOS_FALLBACK_1M,
+            "tarifas_fallback_1m": base_settings.fallback_prices_1m,
             "total_configuracoes": len(cfgs_ativas),
             "total_niveis": len(niveis_ativos),
         },
@@ -499,12 +496,12 @@ def executar_experimento(
 
     for cfg in cfgs_ativas:
         log_titulo(f"Configuração: {cfg['nome']}")
-        print(f"Designer:    {cfg['designer']}")
-        print(f"Especialista:{cfg['especialista']}")
-        print(f"Auditor:     {cfg['auditor']}")
+        print(f"Designer:     {cfg['designer']}")
+        print(f"Especialista: {cfg['especialista']}")
+        print(f"Auditor:      {cfg['auditor']}")
 
-        aplicar_configuracao_modelos(cfg)
-
+        cfg_settings = criar_settings_configuracao(base_settings, cfg)
+        pipeline = ForjaPipeline(settings=cfg_settings)
         questoes_config = []
 
         for nivel in niveis_ativos:
@@ -518,21 +515,22 @@ def executar_experimento(
 
             t0 = time.time()
             try:
-                resultado_geracao = executar_geracao(
-                    descricao=ctx["prompt"],
-                    nome_questao=nivel_id,
-                    topicos=ctx["topicos"],
-                    exemplos=ctx["exemplos"],
-                    pasta_base=pasta_destino,
+                report = pipeline.generate(
+                    description=ctx["prompt"],
+                    question_name=nivel_id,
+                    topics=ctx["topicos"],
+                    examples=ctx["exemplos"],
+                    output_dir=pasta_destino,
                 )
-            except Exception as e:
-                log_falha(f"Exceção durante geração de {cfg['id']}/{nivel_id}: {type(e).__name__}: {e}")
+                resultado_geracao = report.to_legacy_dict()
+            except Exception as err:  # noqa: BLE001
+                log_falha(f"Exceção durante geração de {cfg['id']}/{nivel_id}: {type(err).__name__}: {err}")
                 resultado_geracao = {
                     "aprovado": False,
                     "pass_at_1": False,
                     "tentativas_usadas": 0,
                     "tempo_segundos": round(time.time() - t0, 2),
-                    "custos": copy.deepcopy(registro_custos),
+                    "custos": CostSummary().to_legacy_dict(),
                     "caminhos": {
                         "pasta": str(pasta_destino / nivel_id),
                         "readme": str(pasta_destino / nivel_id / "README.md"),
@@ -541,17 +539,27 @@ def executar_experimento(
                     },
                 }
 
-            # Avaliação de qualidade estrutural
             qualidade = avaliar_qualidade_estrutural(resultado_geracao["caminhos"])
 
             status_str = "APROVADO" if resultado_geracao["aprovado"] else "REPROVADO"
             p1_str = "SIM" if resultado_geracao["pass_at_1"] else "NÃO"
             print(f"\nResultado da questão [{nivel_id}]:")
-            print(f"  * Status: {status_str} (Pass@1: {p1_str}, Tentativas: {resultado_geracao['tentativas_usadas']})")
+            print(
+                f"  * Status: {status_str} (Pass@1: {p1_str}, "
+                f"Tentativas: {resultado_geracao['tentativas_usadas']})"
+            )
             print(f"  * Tempo: {resultado_geracao['tempo_segundos']}s")
-            print(f"  * Tokens: In={resultado_geracao['custos']['prompt_tokens']}, Out={resultado_geracao['custos']['completion_tokens']}, Total={resultado_geracao['custos']['total_tokens']}")
+            print(
+                f"  * Tokens: In={resultado_geracao['custos']['prompt_tokens']}, "
+                f"Out={resultado_geracao['custos']['completion_tokens']}, "
+                f"Total={resultado_geracao['custos']['total_tokens']}"
+            )
             print(f"  * Custo: ${resultado_geracao['custos']['custo_usd']:.6f} USD")
-            print(f"  * Qualidade: Esqueleto={qualidade['esqueleto_valido']}, SemPrint={qualidade['sem_println_dominio']}, Mermaid={qualidade['possui_mermaid']}, Testes={qualidade['qtd_testes']}")
+            print(
+                f"  * Qualidade: Esqueleto={qualidade['esqueleto_valido']}, "
+                f"SemPrint={qualidade['sem_println_dominio']}, "
+                f"Mermaid={qualidade['possui_mermaid']}, Testes={qualidade['qtd_testes']}"
+            )
 
             registro_item = {
                 "nivel": nivel_id,
@@ -588,14 +596,14 @@ def executar_experimento(
             "questoes": questoes_config,
         }
 
-    # 3. Salvamento dos dados brutos em JSON
-    json_path = _ROOT_DIR / "testes" / "resultado_experimento_modelos.json"
+    # 3. Salvamento dos dados brutos em JSON e relatório Markdown
+    pasta_experimento = _ROOT_DIR / "testes" / "experimento_modelos"
+    json_path = pasta_experimento / "resultado_experimento_modelos.json"
     json_path.parent.mkdir(parents=True, exist_ok=True)
     json_path.write_text(json.dumps(dados_experimento, indent=2, ensure_ascii=False), encoding="utf-8")
     log_sucesso(f"Dados brutos do experimento salvos em: {json_path}")
 
-    # 4. Geração do relatório formatado em Markdown
-    md_path = _ROOT_DIR / "testes" / "relatorio_experimento_modelos.md"
+    md_path = pasta_experimento / "relatorio_experimento_modelos.md"
     gerar_relatorio_markdown(dados_experimento, md_path)
 
     log_titulo("EXPERIMENTO CONCLUÍDO COM SUCESSO!")

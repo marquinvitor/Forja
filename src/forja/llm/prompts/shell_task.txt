@@ -1,0 +1,30 @@
+Com base na questão e nos testes gerados, crie o main.kt (em Kotlin).
+Tópicos aplicados na questão: {{TOPICOS_TXT}}.
+
+{{ESTILO_KOTLIN}}
+
+OBJETIVO: gerar um ESQUELETO para o aluno completar.
+
+REGRA PRINCIPAL — dois tipos de conteúdo no arquivo:
+
+1. CLASSES (para o aluno implementar):
+   - Declare os atributos com tipo explícito e valor neutro ("" / 0 / 0.0 / false / lista vazia), para o arquivo compilar.
+     Se o enunciado pede encapsulamento, use 'private'.
+   - Cada método deve ter a assinatura correta e o tipo de retorno correto, e o corpo contém APENAS:
+       TODO("descreva o que o método deve fazer")
+   - Se precisar inicializar no construtor, use um bloco init contendo apenas: // TODO: inicialize os atributos
+   - Use herança ('open class' / 'override'), enum class, MutableMap, exceções etc. SOMENTE se o enunciado exigir.
+   - NÃO escreva nenhuma lógica real nas classes.
+
+2. FUNÇÃO main (completamente implementada, SIGA ESTAS REGRAS EXATAMENTE):
+{{REGRAS_MAIN}}
+
+O exemplo abaixo serve APENAS para mostrar o FORMATO do arquivo (adapte classes e comandos ao contexto
+"{{CONTEXTO_USUARIO}}"; NÃO copie o domínio da questão animal):
+{{SHELL_ESQUELETO_EXEMPLO}}
+
+Use EXATAMENTE este marcador:
+
+<<<SHELL>>>
+(conteúdo completo do main.kt)
+<<<END>>>

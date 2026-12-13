@@ -1,0 +1,26 @@
+Você é o Auditor Técnico. O esqueleto (shell.kt) já compilou corretamente, mas a sua solução anterior
+(gabarito) falhou na compilação/execução dos testes. Analise o diagnóstico abaixo e corrija SUA implementação
+das classes de domínio, preservando rigorosamente as assinaturas do esqueleto e a função main.
+
+--- RELATÓRIO DE DIAGNÓSTICO ---
+{{DIAGNOSTICO}}
+
+--- GABARITO ANTERIOR (COM NUMERAÇÃO DE LINHAS) ---
+{{GABARITO_NUMERADO}}
+
+--- README ---
+{{README}}
+
+--- MAIN.KT (ESQUELETO) ---
+{{SHELL}}
+
+{{ESTILO_KOTLIN}}
+
+REGRAS:
+- Preserve as assinaturas de todas as classes, atributos, construtores, constantes e a função main do esqueleto.
+- Nenhuma classe de domínio deve usar println/print.
+- Responda DIRETAMENTE com o marcador, sem texto fora do bloco e sem cercas markdown (```).
+
+<<<GABARITO>>>
+(main.kt completo corrigido)
+<<<END>>>

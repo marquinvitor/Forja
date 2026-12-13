@@ -1,0 +1,138 @@
+{
+  "classes_objetos": {
+    "titulo": "Classes e Objetos",
+    "requer": [],
+    "palavras": [
+      "early return",
+      "retorno antecipado",
+      "enum",
+      "enumeracao",
+      "ciclo de vida",
+      "classes e objetos"
+    ],
+    "exemplos": ["toalha", "animal", "carro", "calculadora"]
+  },
+  "encapsulamento_invariantes": {
+    "titulo": "Encapsulamento e Invariantes",
+    "requer": [],
+    "palavras": [
+      "encapsulamento",
+      "encapsular",
+      "encapsulado",
+      "invariante",
+      "privado",
+      "getter",
+      "setter",
+      "validar",
+      "validacao",
+      "estado valido"
+    ],
+    "exemplos": ["chinela", "camisa", "roupa", "relogio"]
+  },
+  "agregacao_delegacao": {
+    "titulo": "Agregação e Delegação",
+    "requer": ["encapsulamento_invariantes"],
+    "palavras": [
+      "agregacao",
+      "agregar",
+      "delegacao",
+      "delegar",
+      "referencia opcional",
+      "nullable",
+      "coordenador"
+    ],
+    "exemplos": ["motoca", "grafite", "motouber"]
+  },
+  "desafios_agregacao_estados": {
+    "titulo": "Desafios de agregação e estados",
+    "requer": ["agregacao_delegacao"],
+    "palavras": [
+      "estado terminal",
+      "morte",
+      "bateria",
+      "carregador",
+      "coordenacao de estados",
+      "componente"
+    ],
+    "exemplos": ["tamagotchi", "charger"]
+  },
+  "colecoes_lineares": {
+    "titulo": "Coleções lineares",
+    "requer": ["encapsulamento_invariantes"],
+    "palavras": [
+      "lista",
+      "array",
+      "colecao",
+      "fila",
+      "composicao",
+      "filtro"
+    ],
+    "exemplos": ["contato", "pula-pula", "lapiseira"]
+  },
+  "posicoes_fixas_ausencia": {
+    "titulo": "Posições fixas e ausência",
+    "requer": ["colecoes_lineares"],
+    "palavras": [
+      "posicao fixa",
+      "posicoes fixas",
+      "capacidade fixa",
+      "ausencia",
+      "objeto vazio",
+      "vetor fixo",
+      "cadeira"
+    ],
+    "exemplos": ["cinema", "budega"]
+  },
+  "excecoes": {
+    "titulo": "Exceções",
+    "requer": ["encapsulamento_invariantes"],
+    "palavras": [
+      "excecao",
+      "excecoes",
+      "exception",
+      "throw",
+      "try",
+      "catch",
+      "illegalargument"
+    ],
+    "exemplos": ["bermuda", "birita", "junkfood", "cofrinho"]
+  },
+  "mapas": {
+    "titulo": "Mapas",
+    "requer": ["colecoes_lineares"],
+    "palavras": [
+      "mapa",
+      "map",
+      "dicionario",
+      "chave",
+      "identidade",
+      "codenome",
+      "identificador unico"
+    ],
+    "exemplos": ["agenda", "agiota"]
+  },
+  "indices_redundancia": {
+    "titulo": "Índices e Redundância",
+    "requer": ["mapas"],
+    "palavras": [
+      "indice secundario",
+      "indices secundarios",
+      "redundancia",
+      "favoritos"
+    ],
+    "exemplos": ["favoritos", "ligacao"]
+  },
+  "polimorfismo": {
+    "titulo": "Polimorfismo",
+    "requer": ["colecoes_lineares"],
+    "palavras": [
+      "polimorfismo",
+      "interface",
+      "classe abstrata",
+      "heranca",
+      "substituicao",
+      "contrato comum"
+    ],
+    "exemplos": ["zoo", "pagamento", "shapes", "estacionamento", "cofre", "cadastro"]
+  }
+}

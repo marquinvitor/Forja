@@ -1,0 +1,36 @@
+A questão abaixo falhou na auditoria técnica automática. Corrija o README.md (incluindo os
+casos de teste) e/ou o main.kt (esqueleto) para eliminar os problemas apontados no relatório.
+
+Tópicos que a questão deve aplicar: {{TOPICOS_TXT}}.
+
+{{ESTILO_KOTLIN}}
+
+{{EXEMPLOS_REPO}}
+
+--- RELATÓRIO DE DIAGNÓSTICO (compilação/execução real) ---
+{{DIAGNOSTICO}}
+{{SECAO_GABARITO}}
+--- README ATUAL ---
+{{README}}
+
+--- MAIN.KT ATUAL (ESQUELETO) ---
+{{SHELL}}
+
+INSTRUÇÕES:
+- Identifique a causa raiz: esqueleto mal especificado (assinatura, tipo de retorno, main fora do padrão),
+  caso de teste com comando ou saída incorreta, estrutura do README incompleta, ou inconsistência entre enunciado e comandos do main.
+- Corrija apenas o necessário, sem descaracterizar a questão. Preserve o pedido original: "{{CONTEXTO}}"
+- O README continua no formato do repositório (front matter, Intro, Regras, Diagrama, Guide, Shell).
+{{REGRAS_TESTES}}
+- O main.kt entregue continua sendo um ESQUELETO: métodos só com TODO("..."), e a main completa:
+{{REGRAS_MAIN}}
+
+Use EXATAMENTE estes marcadores (sem cercas markdown em volta dos blocos):
+
+<<<README>>>
+(README.md completo corrigido)
+<<<END>>>
+
+<<<SHELL>>>
+(main.kt corrigido, ainda como esqueleto com TODO)
+<<<END>>>

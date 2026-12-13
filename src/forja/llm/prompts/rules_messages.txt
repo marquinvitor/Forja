@@ -1,0 +1,1 @@
+As explicações do enunciado ficam em português, mas as MENSAGENS PRODUZIDAS PELO PROGRAMA (ex.: 'fail: invalid size', 'fail: invalid command') ficam em inglês, e são escritas só na main.
