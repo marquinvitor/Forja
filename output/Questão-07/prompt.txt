@@ -1,0 +1,1 @@
+quero uma questao que seja uma lista de contatos de 10 posicoes num celular, ai eu posso fazer um crud com os contatos na lista

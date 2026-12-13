@@ -1,0 +1,93 @@
+/* Design tokens — estética editorial "Caderno & Oficina" */
+:root {
+  --bg-canvas: #f6f4ef;
+  --bg-surface: #ffffff;
+  --bg-subtle: #efece5;
+  --bg-code: #faf8f4;
+  --bg-hover: #f3f0e8;
+
+  --border-subtle: #e4dfd5;
+  --border-strong: #cfc8ba;
+
+  --ink-primary: #1f1e1b;
+  --ink-secondary: #5a564d;
+  --ink-muted: #8a8478;
+
+  --accent: #b3472a;
+  --accent-hover: #96381f;
+  --accent-soft: #fbf0ec;
+  --accent-border: #e6bfb2;
+
+  --ok: #265c42;
+  --ok-soft: #ecf5f0;
+  --ok-border: #bddbc9;
+
+  --warn: #946012;
+  --warn-soft: #fbf5e6;
+  --warn-border: #e6d2a4;
+
+  --err: #a43328;
+  --err-soft: #fdf0ee;
+  --err-border: #e8beb9;
+
+  --font-serif: "Newsreader", Georgia, "Times New Roman", serif;
+  --font-sans: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+
+  --shadow-xs: 0 1px 2px rgba(31, 30, 27, 0.04);
+  --shadow-sm: 0 2px 8px rgba(31, 30, 27, 0.06);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background: var(--bg-canvas);
+  color: var(--ink-primary);
+  font-family: var(--font-sans);
+  font-size: 14.5px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3 {
+  margin: 0;
+  color: var(--ink-primary);
+  font-weight: 600;
+}
+
+h1 {
+  font-family: var(--font-serif);
+  font-size: 1.85rem;
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+}
+
+h2 {
+  font-family: var(--font-serif);
+  font-size: 1.25rem;
+  line-height: 1.3;
+}
+
+h3 {
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+p {
+  margin: 0;
+}
+
+code, pre, textarea.code-editor {
+  font-family: var(--font-mono);
+}

@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Forja — Oficina de Questões POO</title>
+  <link rel="icon" type="image/jpeg" href="/static/assets/logo.jpeg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Newsreader:opsz,wght@6..72,500;6..72,600&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="/static/css/tokens.css" />
+  <link rel="stylesheet" href="/static/css/layout.css" />
+  <link rel="stylesheet" href="/static/css/components.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" aria-label="Navegação principal">
+      <div class="brand">
+        <div class="brand-mark">
+          <img src="/static/assets/logo.jpeg" alt="Logo Forja" class="brand-logo" />
+        </div>
+        <div>
+          <div class="brand-name">Forja</div>
+          <div class="brand-sub">Oficina de Questões POO</div>
+        </div>
+      </div>
+
+      <nav class="nav-list">
+        <button class="nav-item is-active" data-view="generate" type="button">
+          <svg class="nav-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6">
+            <path d="M10 4v12M4 10h12" stroke-linecap="round"/>
+          </svg>
+          <span>Nova questão</span>
+        </button>
+        <button class="nav-item" data-view="library" type="button">
+          <svg class="nav-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6">
+            <path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h9A1.5 1.5 0 0 1 16 5.5v9a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 4 14.5v-9Z"/>
+            <path d="M7.5 8h5M7.5 11.5h3.5" stroke-linecap="round"/>
+          </svg>
+          <span>Biblioteca &amp; Auditoria</span>
+          <span class="nav-count" id="nav-failed-badge" hidden>0</span>
+        </button>
+        <button class="nav-item" data-view="settings" type="button">
+          <svg class="nav-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6">
+            <circle cx="10" cy="10" r="2.6"/>
+            <path d="M10 3.2v1.6M10 15.2v1.6M3.2 10h1.6M15.2 10h1.6M5.2 5.2l1.1 1.1M13.7 13.7l1.1 1.1M14.8 5.2l-1.1 1.1M6.3 13.7l-1.1 1.1" stroke-linecap="round"/>
+          </svg>
+          <span>Modelos &amp; Chaves</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="env-card">
+          <div class="env-row">
+            <span class="status-dot" id="toolchain-dot"></span>
+            <span class="env-label" id="toolchain-text">Verificando Kotlin...</span>
+          </div>
+          <div class="env-row">
+            <span class="status-dot" id="repo-dot"></span>
+            <span class="env-label" id="repo-text">Repositório arcade</span>
+          </div>
+        </div>
+
+        <div class="active-models-mini" id="sidebar-models-summary"></div>
+      </div>
+    </aside>
+
+    <main class="main-area">
+      <section class="view is-active" id="view-generate" aria-label="Nova questão"></section>
+      <section class="view" id="view-library" aria-label="Biblioteca e auditoria"></section>
+      <section class="view" id="view-settings" aria-label="Modelos e chaves de API"></section>
+    </main>
+  </div>
+
+  <div class="toast-stack" id="toast-stack" aria-live="polite"></div>
+
+  <script type="module" src="/static/js/app.js"></script>
+</body>
+</html>

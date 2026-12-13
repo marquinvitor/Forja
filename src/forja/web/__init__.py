@@ -1,0 +1,5 @@
+"""Interface web modular do Forja (Starlette + Uvicorn)."""
+
+from forja.web.app import create_app, run_server
+
+__all__ = ["create_app", "run_server"]

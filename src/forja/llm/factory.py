@@ -33,21 +33,24 @@ class LLMFactory:
         self.settings = settings
 
     def create_llm(self, model_cfg: ModelConfig) -> Any:
-        """Instancia um `crewai.LLM` configurado via LiteLLM com a chave de API validada."""
+        """Instancia um `crewai.LLM` configurado via LiteLLM resolvendo a chave do provedor."""
         from crewai import LLM
 
-        api_key = self.settings.require_api_key()
+        api_key = self.settings.resolve_api_key(model_cfg.model)
         os.environ.setdefault("CREWAI_DISABLE_PROMPT_CACHING", "true")
 
-        return LLM(
-            model=model_cfg.model,
-            api_key=api_key,
-            is_litellm=True,
-            temperature=model_cfg.temperature,
-            max_retries=model_cfg.max_retries,
-            timeout=model_cfg.timeout,
-            max_tokens=model_cfg.max_tokens,
-        )
+        kwargs: dict[str, Any] = {
+            "model": model_cfg.model,
+            "is_litellm": True,
+            "temperature": model_cfg.temperature,
+            "max_retries": model_cfg.max_retries,
+            "timeout": model_cfg.timeout,
+            "max_tokens": model_cfg.max_tokens,
+        }
+        if api_key:
+            kwargs["api_key"] = api_key
+
+        return LLM(**kwargs)
 
     def create_agents(self, *, verbose: bool = False) -> AgentBundle:
         """Cria sob demanda os 3 agentes CrewAI (Designer, Especialista, Auditor)."""

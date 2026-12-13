@@ -213,6 +213,12 @@ def build_parser() -> argparse.ArgumentParser:
     top.add_argument("--use-llm", action="store_true", help="Permite fallback/refinamento via LLM na detecção.")
     top.add_argument("--hybrid", action="store_true", help="Usa modo híbrido na detecção (requer --use-llm).")
 
+    # forja gui
+    gui = subparsers.add_parser("gui", help="Inicia a interface gráfica web local do Forja.")
+    gui.add_argument("--host", default="127.0.0.1", help="Endereço de escuta (padrão: 127.0.0.1).")
+    gui.add_argument("--port", type=int, default=8000, help="Porta HTTP local (padrão: 8000).")
+    gui.add_argument("--no-browser", action="store_true", help="Não abre o navegador automaticamente.")
+
     return parser
 
 
@@ -220,6 +226,13 @@ def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
     _configure_logging(args.verbose)
+
+    if args.command == "gui":
+        from forja.web import run_server
+
+        run_server(host=args.host, port=args.port, open_browser=not args.no_browser)
+        return 0
+
     settings = load_settings(toml_file=args.config_file)
 
     if args.command == "topics":

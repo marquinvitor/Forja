@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import time
 from pathlib import Path
+from typing import Any, Callable
 
 from forja.config import ForjaSettings, load_settings
 from forja.llm.cost_tracker import CostTrackerCallback
@@ -47,10 +48,19 @@ class ForjaPipeline:
         *,
         factory: LLMFactory | None = None,
         verbose: bool = False,
+        on_event: Callable[[dict[str, Any]], None] | None = None,
     ) -> None:
         self.settings = settings or load_settings()
         self.factory = factory or LLMFactory(self.settings)
         self.verbose = verbose
+        self.on_event = on_event
+
+    def _emit(self, stage: str, message: str, **extra: Any) -> None:
+        if self.on_event is not None:
+            try:
+                self.on_event({"stage": stage, "message": message, **extra})
+            except Exception:  # noqa: BLE001
+                pass
 
     def _run_audit_and_fix_cycle(
         self,
@@ -85,6 +95,12 @@ class ForjaPipeline:
         for attempt in range(1, max_attempts + 1):
             attempts_used = attempt
             logger.info("=== Auditoria técnica — tentativa %d/%d ===", attempt, max_attempts)
+            self._emit(
+                "validating",
+                f"Auditoria técnica — tentativa {attempt} de {max_attempts}: checando README e esqueleto.",
+                attempt=attempt,
+                max_attempts=max_attempts,
+            )
 
             # 1. Validação estrutural do README e estática do esqueleto (sem gastar tokens)
             last_readme_lint = lint_readme(readme_current, min_tests=self.settings.min_test_cases)
@@ -104,6 +120,12 @@ class ForjaPipeline:
                 solution_current = ""
             else:
                 # 2. Compilação fail-fast de shell.kt antes de acionar o Auditor
+                self._emit(
+                    "compiling_shell",
+                    f"Tentativa {attempt}/{max_attempts}: compilando shell.kt com kotlinc...",
+                    attempt=attempt,
+                    max_attempts=max_attempts,
+                )
                 shell_compile = compile_kotlin(
                     shell_current,
                     filename="shell.kt",
@@ -122,6 +144,12 @@ class ForjaPipeline:
                     solution_current = ""
                 else:
                     # 3. Aciona o Auditor para implementar o gabarito
+                    self._emit(
+                        "auditing",
+                        f"Tentativa {attempt}/{max_attempts}: Auditor Técnico implementando solução de referência...",
+                        attempt=attempt,
+                        max_attempts=max_attempts,
+                    )
                     solution_task = self.factory.create_solution_task(
                         agent=agents.auditor,
                         readme=readme_current,
@@ -148,6 +176,12 @@ class ForjaPipeline:
                         )
                     else:
                         solution_current = preserve_shell_main(solution_current, shell_current)
+                        self._emit(
+                            "testing",
+                            f"Tentativa {attempt}/{max_attempts}: compilando main.kt e executando casos de teste...",
+                            attempt=attempt,
+                            max_attempts=max_attempts,
+                        )
                         audit_ok, audit_diag, env_blocked = self._evaluate_solution(
                             solution_current, readme_current
                         )
@@ -160,6 +194,12 @@ class ForjaPipeline:
                         if not audit_ok:
                             logger.info(
                                 "shell.kt compilou, mas gabarito falhou; tentando autorreparo do Auditor."
+                            )
+                            self._emit(
+                                "auditing",
+                                f"Tentativa {attempt}/{max_attempts}: gabarito falhou; Auditor tentando autorreparo...",
+                                attempt=attempt,
+                                max_attempts=max_attempts,
                             )
                             repair_task = self.factory.create_solution_repair_task(
                                 agent=agents.auditor,
@@ -197,11 +237,24 @@ class ForjaPipeline:
                             break
 
             logger.warning("Falhas detectadas na tentativa %d:\n%s", attempt, diagnostic)
+            self._emit(
+                "attempt_failed",
+                f"Falhas detectadas na tentativa {attempt}/{max_attempts}.",
+                attempt=attempt,
+                max_attempts=max_attempts,
+                diagnostic=diagnostic,
+            )
             if attempt == max_attempts:
                 logger.warning("Limite de tentativas atingido sem consistência técnica total.")
                 break
 
             logger.info("Enviando diagnóstico ao Especialista para correção...")
+            self._emit(
+                "fixing",
+                f"Enviando diagnóstico da tentativa {attempt}/{max_attempts} ao Especialista POO para correção...",
+                attempt=attempt,
+                max_attempts=max_attempts,
+            )
             fix_task = self.factory.create_fix_task(
                 agent=agents.specialist,
                 readme=readme_current,
@@ -288,6 +341,7 @@ class ForjaPipeline:
         catalog = load_topics_raw(self.settings.topics_file)
 
         with tracker.track():
+            self._emit("preparing", "Analisando tópicos de POO e carregando exemplos de referência...")
             if topics is None or examples is None:
                 llm_caller = lambda prompt: call_llm(agents.llm_auditor, prompt)  # noqa: E731
                 selected_topics, prepared_examples = prepare_context(
@@ -341,6 +395,10 @@ class ForjaPipeline:
                     init_try,
                     self.settings.max_initial_retries,
                 )
+                self._emit(
+                    "generating",
+                    f"Designer e Especialista gerando rascunho, README.md e shell.kt (rodada {init_try}/{self.settings.max_initial_retries})...",
+                )
                 kickoff_ok = safe_kickoff(gen_crew, f"geração inicial ({init_try})")
                 if not kickoff_ok:
                     continue
@@ -390,6 +448,9 @@ class ForjaPipeline:
                     examples=prepared_examples,
                 )
 
+        tracker.sync_from_llms(
+            [agents.llm_designer, agents.llm_specialist, agents.llm_auditor]
+        )
         elapsed = round(time.time() - t_start, 2)
         report = RunReport(
             approved=approved,
@@ -409,6 +470,7 @@ class ForjaPipeline:
         )
 
         target_output = Path(output_dir) if output_dir is not None else self.settings.output_dir
+        self._emit("saving", f"Salvando artefatos da questão '{question_name}'...")
         save_question(
             output_dir=target_output,
             name=question_name,
@@ -499,6 +561,7 @@ class ForjaPipeline:
         description = artifacts.prompt or artifacts.name
 
         with tracker.track():
+            self._emit("preparing", f"Carregando contexto e tópicos para reauditar '{artifacts.name}'...")
             llm_caller = lambda prompt: call_llm(agents.llm_auditor, prompt)  # noqa: E731
             selected_topics, prepared_examples = prepare_context(
                 description=description,
@@ -532,6 +595,9 @@ class ForjaPipeline:
                 examples=prepared_examples,
             )
 
+        tracker.sync_from_llms(
+            [agents.llm_designer, agents.llm_specialist, agents.llm_auditor]
+        )
         elapsed = round(time.time() - t_start, 2)
         report = RunReport(
             approved=approved,

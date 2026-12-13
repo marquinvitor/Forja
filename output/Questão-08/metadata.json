@@ -1,0 +1,64 @@
+{
+  "approved": true,
+  "pass_at_1": false,
+  "attempts_used": 2,
+  "elapsed_seconds": 162.66,
+  "costs": {
+    "prompt_tokens": 17600,
+    "completion_tokens": 25689,
+    "total_tokens": 43289,
+    "cost_usd": 0.10460565,
+    "calls": 5,
+    "by_model": {
+      "gemini-3.5-flash-lite": {
+        "prompt_tokens": 5593,
+        "completion_tokens": 1929,
+        "total_tokens": 7522,
+        "cost_usd": 0.0065004,
+        "calls": 2
+      },
+      "gemini-3.8-flash": {
+        "prompt_tokens": 12007,
+        "completion_tokens": 23760,
+        "total_tokens": 35767,
+        "cost_usd": 0.09810524999999999,
+        "calls": 3
+      }
+    }
+  },
+  "paths": {
+    "folder": "/home/marco/QuestionCreate/output/abacaxis",
+    "readme": "/home/marco/QuestionCreate/output/abacaxis/README.md",
+    "shell_kt": "/home/marco/QuestionCreate/output/abacaxis/src/kt/shell.kt",
+    "main_kt": "/home/marco/QuestionCreate/output/abacaxis/src/kt/main.kt",
+    "prompt_txt": "/home/marco/QuestionCreate/output/abacaxis/prompt.txt",
+    "metadata_json": null,
+    "diagnostic_txt": null
+  },
+  "topics": [
+    "polimorfismo"
+  ],
+  "diagnostic": "",
+  "skeleton_check": {
+    "valid": true,
+    "message": "Esqueleto conforme: todos os métodos das classes contêm estritamente TODO e não há prints no domínio.",
+    "violations": [],
+    "has_domain_println": false,
+    "has_main": true
+  },
+  "readme_lint": {
+    "valid": true,
+    "has_front_matter": true,
+    "missing_sections": [],
+    "has_mermaid": true,
+    "test_count": 5,
+    "min_tests": 5,
+    "issues": []
+  },
+  "models_used": {
+    "designer": "gemini/gemini-3.5-flash-lite",
+    "specialist": "gemini/gemini-3.8-flash",
+    "auditor": "gemini/gemini-3.5-flash-lite"
+  },
+  "saved_at": "2026-12-13T16:31:27.241129+00:00"
+}
